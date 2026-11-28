@@ -1,0 +1,25 @@
+# disk / VM images
+*.vhd
+*.vhd.*
+*.vhdx
+*.iso
+*.dmp
+*.img
+*.qcow2
+
+# build output
+obj/
+obj*_*/
+*.obj
+*.lib
+*.pdb
+*.exp
+*.ilk
+*.res
+*.log
+*.bak
+*.tmp
+
+# never commit the WDK/LDK trees
+WINDDK/
+*DDK*/

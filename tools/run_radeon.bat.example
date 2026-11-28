@@ -1,0 +1,25 @@
+@echo off
+REM Example launcher for QEMU with the emulated ATI RV350.
+REM Edit the paths below to match your setup.
+REM Note: -debugcon and -qmp are optional (diagnostics only).
+
+set QEMU=C:\path\to\qemu-system-i386.exe
+set QEMU_PCBIOS=C:\path\to\pc-bios
+set RV350_ROM=C:\path\to\56214.rom
+set BIOS=C:\path\to\bios.bin
+set NVRAM=C:\path\to\nvram.bin
+set HDD=C:\path\to\hdd.vhd
+set CDROM=C:\path\to\install.iso
+
+REM If you need a time-locked build, pin the clock, e.g.:
+REM   -rtc base=2005-07-25T00:00:00
+REM Otherwise use: -rtc base=localtime
+
+"%QEMU%" -L "%QEMU_PCBIOS%" -M pc -m 1024 -accel tcg -cpu qemu32 ^
+ -rtc base=localtime ^
+ -vga none -device rv350-vga,romfile="%RV350_ROM%" ^
+ -drive if=pflash,format=raw,readonly=on,file="%BIOS%" ^
+ -drive if=pflash,format=raw,file="%NVRAM%" ^
+ -drive file="%HDD%",format=vpc,if=ide,index=0 ^
+ -cdrom "%CDROM%" ^
+ -boot order=c -usb -device usb-tablet -display sdl
