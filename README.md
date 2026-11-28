@@ -84,6 +84,8 @@ the trusted store, or re-sign with your own key.
 
 - [qemu-radeon](https://github.com/EastCation/qemu-radeon) — the QEMU fork whose
   emulated ATI RV350 (`rv350-vga`, 2D+3D) this display driver runs on.
+  Prebuilt Windows x86 binary:
+  [v11.1.50-rv350-win32](https://github.com/EastCation/qemu-radeon/releases/tag/v11.1.50-rv350-win32).
 - [longhorn.ms](https://longhorn.ms/) — Longhorn desktop-compositing reference
   (the VMware-based working path).
 
