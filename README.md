@@ -29,8 +29,9 @@ Does **not** work (and why):
 
 ## Hardware / host requirements
 
-- QEMU build with the `rv350-vga` device (this project used a custom fork whose
-  RV350 2D+3D model lives in `hw/display/rv350_*.c`).
+- [qemu-radeon](https://github.com/EastCation/qemu-radeon) — a QEMU fork that
+  emulates the ATI RV350 (2D+3D). Its `rv350-vga` device is what this driver
+  targets; the RV350 model lives in `hw/display/rv350_*.c` there.
 - RV350 VGA BIOS ROM (`56214.rom`) for `-device rv350-vga,romfile=...`.
 - SeaBIOS pflash `bios.bin` + `nvram.bin` (keyboard works in ntldr this way).
 - Windows Longhorn 4074 installed on a disk image.
@@ -78,6 +79,13 @@ also sets these.
 `prebuilt/` is signed with a **self-signed** certificate (not trusted by default).
 For a real install you must either enable test-signing, install the certificate into
 the trusted store, or re-sign with your own key.
+
+## Related projects
+
+- [qemu-radeon](https://github.com/EastCation/qemu-radeon) — the QEMU fork whose
+  emulated ATI RV350 (`rv350-vga`, 2D+3D) this display driver runs on.
+- [longhorn.ms](https://longhorn.ms/) — Longhorn desktop-compositing reference
+  (the VMware-based working path).
 
 ## Disclaimer
 
