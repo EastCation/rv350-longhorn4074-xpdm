@@ -1,0 +1,8 @@
+create vdisk file="H:\Longhorn 4088 QEMU\hdd4088.vhd" maximum=32768 type=expandable
+select vdisk file="H:\Longhorn 4088 QEMU\hdd4088.vhd"
+attach vdisk
+create partition primary
+format fs=ntfs quick label=OS
+active
+detach vdisk
+exit

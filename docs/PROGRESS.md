@@ -130,3 +130,67 @@
   MAP 用 VideoPortMapMemory(BAR0)；不得在屏幕起始写探针（会闪像素）。
 - 显示 DLL：QUERY_NUM_AVAIL_MODES 返回 VIDEO_NUM_MODES；属性要含
   VIDEO_MODE_GRAPHICS|LINEAR|COLOR；模式不匹配时回退首个可用模式（现已无回退需求）。
+
+## 2026-11-29 晚：4088 软件 DWM / 4074 移植 / WHPX（本轮结论）
+
+### 4074 稳定显示（已完成）
+- 1024×768×32 稳定 2D 显示驱动已发布（rv350 miniport + vgpu_fb + 签名包），
+  本地盘 `H:\Longhorn 4074 QEMU\hdd.vhd`。
+- 修复了 `build\disp` 手写驱动的两个致命问题：
+  - win32k 0x8E 崩溃（`win32k RVA 0xC18F8, cmp [NULL+0x14],0`）根因 = `DrvEnablePDEV`
+    未设置 `DEVINFO.hpalDefault`；win32k 对该 palette 句柄不做 NULL 检查。
+    修复：`EngCreatePalette(PAL_BITFIELDS,0,NULL,0xFF0000,0xFF00,0xFF)`，DisablePDEV 删除。
+  - 模式枚举失败（只出 640×480×16）根因 = `DrvGetModes` 用 4 字节 ULONG 查
+    `IOCTL_VIDEO_QUERY_NUM_AVAIL_MODES`，miniport 要 `VIDEO_NUM_MODES`(8字节)，
+    且 `pdm==NULL` 时应返回字节数而非模式数。修复后 1024×768×32 正常枚举。
+- 手写 XPDM D3D HAL 仍被 4074 DDraw 判 `DDCAPS_NOHARDWARE`（补 `DDCAPS_3D`/`ISPRIMARYDISPLAY`/
+  表面回调/`fpPrimary=0`/framebuffer 自映射均无效；`ddprobe`：`HAL.dwCaps=0x02000000`,
+  `dwVidMemTotal=0`）。**4074 XPDM D3D 路线判定不可行。**
+
+### 4088 托管 DWM / Aero（已成功，软件渲染）
+- 4088（6.0.4088.0.lab02_n.040706-1655）用 `install.wim` 的软件托管 DWM：
+  `C:\build\filerepository\windowmanager_a2ea4897\windowmanager.exe`（49KB .NET）+
+  `DwmDsk.xaml`/`DwmWin.xaml`。
+- 4088 PE 不能格式化磁盘 → 安装前用 diskpart 预建 NTFS 活动分区（32G VHD）。
+- Aero 包（4088Aero.7z：`aero.msstyles` + 修好的 `Microsoft.Windows.WCPClient.dll` 815104 +
+  两个 xaml）离线铺入：Themes\Aero、5 处 WCPClient、`DemoCheckOverride=64222`、
+  `MilExplorer=1`、改名 `NativeImages_v2.0.40209_32\...\WCPClient.ni.dll`。
+- 启动后应用 `aero.theme` 并运行 `windowmanager.exe a` → Aero 成功（软件托管 DWM），
+  但 TCG 下卡顿；`Ctrl+Shift+F10` 关特效。
+- 注意：用 **4088 专用** Aero 包；用 4093 的 WCPClient（880640）会 CLR 崩溃（0x80131506）。
+
+### 把 4088 托管 DWM 移植到 4074（失败，已判定不可行）
+- 4074 有 Avalon v6.0.4030 + WCPClient 6.0.3708.0，但没有 `windowmanager` 目录、
+  也没有 .NET 2.0.40209（只有 2.0.31113）。
+- 尝试离线补齐：.NET 2.0.40209 框架+注册表、WCPClient(815104)、windowmanager+xaml+component.man、
+  4088 Avalon（Windows\v6.0.4030 + GAC PresentationCore/Framework/WindowsBase）、
+  原生 `milcore.dll`(2456064)/`WindowsCodecs.dll`(1113600)。
+- 结果：`windowmanager.exe a` 始终 `CLR Error 0x80004005 (E_FAIL)`；还连带弄坏了 4074 副本的主题服务。
+- 结论：托管 DWM 还依赖 4088 的**原生 milcore 合成器 + win32k 的 DWM 支持**，这些是内核/原生组件，
+  无法靠拷文件补进 4074。**4074 移植不可行。**
+
+### WHPX 加速（已放弃）
+- 本机 QEMU fork 原为 TCG-only；用 `H:\MSYS2-MINGW64-Portable`（gcc 16.2.0）重配
+  `--enable-whpx`（WHPX 只在 x86_64 目标编入，用 `qemu-system-x86_64.exe` 跑 32 位 guest）。
+- 同时启用 slirp：该 fork 无 slirp 子模块，手工用 meson 把 libslirp 4.7.0 编成
+  **共享库**装到 `/mingw64`（Windows 头强制 dllimport，静态库不行），`libslirp-0.dll` 放到 QEMU 目录。
+- 结果：`-accel whpx` 能启动、`-netdev user` 可用，但 **4088 在 WHPX 下纯黑屏**
+  （试过 host/qemu64/qemu32、smp 1/4、kernel-irqchip=off、带/不带自定义 pflash、SeaBIOS）。
+  x86_64+TCG 能正常进桌面（略快）。
+- 结论：**WHPX 在本机跑不了这个 32 位 Longhorn guest**；只能用 TCG。
+
+### 相关脚本/文件
+- 4088：`H:\Longhorn 4088 QEMU\`（`hdd4088.vhd`、`install4088.bat`、`recover4088.bat`、
+  `run4088_tcg_fast.bat`（x64+tb-size+MTTCG+slirp，最终用）、`run4088_whpx*.bat`/`run4088_x64tcg.bat`（对照）、`run4088_dual.bat`）
+- 4074 移植实验副本：`H:\Longhorn 4074 QEMU\hdd4074aero.vhd`（可删，3G）
+- Aero 包：`C:\Users\Celestia\Downloads\4088Aero.7z`、`F:\Temp\4088aero`；4088 步骤存档 `F:\Temp\4088-aero-steps.txt`
+- `F:\Temp\melcher652.iso` = VMware Tools 6.5.2 驱动（`Drivers\video_xpdm`）+ 4074 APPA fixed Aero 主题 + 4074 MUI；
+  `F:\Temp\4074appa`（Aero.msstyles/Aero.theme/fixed.bin=XAML 边框）。
+- `qemus/qemu-vmvga` 的预编译是 **Linux**（KVM+DXVK-native），Windows 不可直接用。
+- WHPX QEMU 构建：`D:\qemu-radeon\build\qemu-system-x86_64.exe`（含 whpx+slirp），
+  slirp 源码 `subprojects/slirp`，安装于 `H:\MSYS2-MINGW64-Portable\mingw64`。
+
+### 最终结论
+- 4074：保留稳定 1024×768×32 XPDM 显示驱动；XPDM D3D/Aero 不可行（DDraw NOHARDWARE）。
+- Aero：只有 4088 的软件托管 DWM 可行（TCG），4088 Aero 已跑通（略卡）。
+- 硬件加速：WHPX 本机不可用；要让真 ATI 驱动跑需寄存器级 RV350 仿真（不现实）。
